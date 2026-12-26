@@ -35,7 +35,7 @@ struct FoodView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .background(Color.ground)
-            .navigationTitle(isToday ? "Dnes" : CzDate.text(day, "EEEE d. M."))
+            .navigationTitle(isToday ? "Dnes" : CzDate.title(day, "EEEE d. M."))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -415,7 +415,7 @@ struct MealView: View {
                 }
             }
             .animation(.snappy, value: original == meal)
-            .navigationTitle(CzDate.text(meal.date, "EEEE H:mm"))
+            .navigationTitle(CzDate.title(meal.date, "EEEE H:mm"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

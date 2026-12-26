@@ -69,7 +69,6 @@ jobs:
           shot food food-xl -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           # Skutečné volání serveru jen při ručním spuštění.
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            shot home-regular home-regular
             for s in compose-live-text compose-live-code; do
               xcrun simctl launch --terminate-running-process "$DEV" app.ogym.demo -demo -screen $s -AppleLanguages "(cs)" -AppleLocale cs_CZ >/dev/null
               sleep 18

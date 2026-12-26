@@ -6,7 +6,6 @@ struct DemoOptions {
     var cardEntered = false
     var confirmPass = false
     var scrolled = false
-    var regularGlass = false
     var compose: ComposeStart?
     var showGoals = false
     var showMeal = false
@@ -35,7 +34,6 @@ struct DemoRoot: View {
 
         switch screen {
         case "info": options.showInfo = true
-        case "home-regular": options.regularGlass = true
         case "card", "card-used": ui.showCard = true
         case "card-entered": ui.showCard = true; options.cardEntered = true
         case "passes": ui.tab = .passes

@@ -38,7 +38,6 @@ struct ComposeView: View {
     @State private var manualName = ""
     @State private var manualKcal = ""
     @State private var manualProtein = ""
-    @State private var detent: PresentationDetent = .medium
     @FocusState private var focused: Bool
 
     private var hasCamera: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
@@ -78,7 +77,7 @@ struct ComposeView: View {
                 Text("Povol ho v Nastavení, nebo jídlo napiš.")
             }
         }
-        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDetents([.fraction(0.64), .large])
         .task { await begin() }
         .onChange(of: picked) { _, item in load(item) }
         .onDisappear { running?.cancel() }
@@ -325,7 +324,6 @@ struct ComposeView: View {
                     withAnimation(.snappy) {
                         lines.append(item)
                         stage = .result
-                        if lines.count > 2 { detent = .large }
                     }
                     Haptics.light()
                 }

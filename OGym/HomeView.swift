@@ -60,8 +60,8 @@ struct HomeView: View {
     private var inner: Double { drawn ? eaten / max(1, store.goals.kcal) : 0 }
 
     private var hero: some View {
-        // Panely leží přes spodek kruhů, aby sklo mělo co lámat.
-        VStack(spacing: -48) {
+        // Logo zůstává celé. Sklo přes jeho spodek vypadalo na bílé jako rozbitý kruh.
+        VStack(spacing: 22) {
             LogoRings(size: ringSize, outer: outer, inner: inner) { dotButton }
                 .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: store.pass)
             if store.isEmpty { emptyPanel } else { readings }
@@ -89,15 +89,13 @@ struct HomeView: View {
     // MARK: Čísla
 
     private var readings: some View {
-        // Horních 48 bodů panelu patří kruhu pod ním, čísla začínají až pod ním.
         HStack(alignment: .top, spacing: 0) {
             passTile
-            Divider().frame(height: 62).padding(.top, 6)
+            Divider().frame(height: 60).padding(.top, 4)
             kcalTile
         }
-        .padding(.top, 56)
-        .padding(.bottom, 18)
-        .glassEffect(options.regularGlass ? .regular.interactive() : .clear.interactive(), in: .rect(cornerRadius: 32))
+        .padding(.vertical, 18)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28))
     }
 
     private var passTile: some View {
@@ -107,7 +105,7 @@ struct HomeView: View {
             ReadingTile(which: .outer,
                         number: reading.map { cz($0.number) } ?? "–",
                         suffix: reading?.of,
-                        caption: valid ? (reading?.caption ?? "") : "Vybrat permanentku")
+                        caption: valid ? (reading?.caption ?? "") : (reading == nil ? "Vybrat permanentku" : "Vybrat novou"))
         }
         .buttonStyle(.plain)
     }
@@ -148,7 +146,6 @@ struct HomeView: View {
             }
         }
         .padding(20)
-        .padding(.top, 22)
         .frame(maxWidth: .infinity)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
     }
@@ -172,7 +169,7 @@ struct HomeView: View {
                     ForEach(Array(store.visits.prefix(4).enumerated()), id: \.offset) { index, date in
                         if index > 0 { Divider() }
                         HStack {
-                            Text(CzDate.text(date, "EEEE d. M."))
+                            Text(CzDate.title(date, "EEEE d. M."))
                                 .foregroundStyle(Color.ink)
                             Spacer()
                             Text(CzDate.text(date, "H:mm"))

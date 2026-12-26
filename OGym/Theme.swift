@@ -63,6 +63,12 @@ enum CzDate {
         return f.string(from: date)
     }
 
+    /// Stejné, jen s velkým písmenem na začátku: Čtvrtek 17. 12.
+    static func title(_ date: Date, _ format: String) -> String {
+        let value = text(date, format)
+        return value.prefix(1).uppercased() + value.dropFirst()
+    }
+
     static func inMonth(_ date: Date) -> String {
         let names = ["v lednu", "v únoru", "v březnu", "v dubnu", "v květnu", "v červnu",
                      "v červenci", "v srpnu", "v září", "v říjnu", "v listopadu", "v prosinci"]
