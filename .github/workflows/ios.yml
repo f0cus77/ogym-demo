@@ -1,0 +1,75 @@
+# XcodeGen → nepodepsané OGym.ipa + screenshoty ze simulátoru. Nic nepodepisuje a nikam nenahrává kromě artefaktů běhu.
+name: iOS build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["screens/**", "*.md"]
+
+concurrency:
+  group: ios
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nejnovější Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Používám $XC"; sudo xcode-select -s "$XC"; xcodebuild -version
+      - name: Projekt (XcodeGen)
+        run: |
+          brew install xcodegen >/dev/null
+          xcodegen generate
+      - name: Archiv bez podpisu
+        run: |
+          xcodebuild -project OGym.xcodeproj -scheme OGym -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -archivePath build/OGym.xcarchive archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > build.log 2>&1 || true
+          grep -E "error:|warning: .*(deprecated|unused|never)|ARCHIVE" build.log | sort -u | head -60 || true
+          test -d build/OGym.xcarchive/Products/Applications/OGym.app
+      - name: Zabalit .ipa
+        run: |
+          mkdir -p build/Payload
+          cp -R build/OGym.xcarchive/Products/Applications/OGym.app build/Payload/
+          cd build && zip -qr OGym.ipa Payload && ls -lh OGym.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OGym.ipa
+          path: build/OGym.ipa
+          retention-days: 30
+      - name: Screenshoty ze simulátoru
+        continue-on-error: true
+        run: |
+          xcodebuild -project OGym.xcodeproj -scheme OGym -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO | tail -3
+          RT=$(xcrun simctl list runtimes | grep -E "^iOS (2[6-9]|[3-9][0-9])" | tail -1 | grep -oE "com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+")
+          DT=$(xcrun simctl list devicetypes | grep -E "iPhone 16 Pro \(" | tail -1 | grep -oE "com.apple.CoreSimulator.SimDeviceType.[A-Za-z0-9-]+")
+          echo "$RT $DT"
+          DEV=$(xcrun simctl create OGym "$DT" "$RT")
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time "18:00" --batteryState charged --batteryLevel 100 --cellularBars 4 || true
+          APP=$(find build/sim -path "*Debug-iphonesimulator/OGym.app" -maxdepth 5 | head -1)
+          xcrun simctl install "$DEV" "$APP"
+          mkdir -p shots
+          xcrun simctl ui "$DEV" appearance light
+          shot() {
+            xcrun simctl launch --terminate-running-process "$DEV" app.ogym.demo -demo -screen "$1" -AppleLanguages "(cs)" -AppleLocale cs_CZ "${@:3}" >/dev/null
+            sleep 6
+            xcrun simctl io "$DEV" screenshot "shots/$2.png" >/dev/null
+          }
+          for s in home home-empty home-month home-used info card card-entered card-used passes passes-quarter passes-year passes-confirm \
+                   food food-empty goals meal compose compose-photo compose-loading compose-result compose-error compose-missing; do
+            shot $s $s
+          done
+          shot home home-xl -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          shot food food-xl -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/
+          retention-days: 14
