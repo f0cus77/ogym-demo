@@ -8,6 +8,7 @@ struct FoodView: View {
     @State private var compose: ComposeStart?
     @State private var detail: Meal?
     @State private var showGoals = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var isToday: Bool { CzDate.calendar.isDate(day, inSameDayAs: AppClock.now) }
     private var eaten: Double { store.kcal(on: day) }
@@ -19,9 +20,10 @@ struct FoodView: View {
                 Section {
                     summary
                     WeekStrip(day: $day)
-                        .padding(.top, 10)
+                        .padding(.top, 22)
                     logButtons
-                        .padding(.top, 14)
+                        .padding(.top, 16)
+                        .padding(.bottom, 12)
                 }
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -38,6 +40,7 @@ struct FoodView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Denní cíl", systemImage: "slider.horizontal.3") { showGoals = true }
+                        .tint(Color.ink)
                 }
             }
             .overlay(alignment: .bottom) { undo }
@@ -78,7 +81,7 @@ struct FoodView: View {
             }
             .foregroundStyle(Color.ink)
             Spacer(minLength: 0)
-            LogoRings(size: 150,
+            LogoRings(size: typeSize.isAccessibilitySize ? 96 : 150,
                       outer: .progress(eaten / max(1, store.goals.kcal)),
                       inner: protein / max(1, store.goals.protein)) { DotMark(on: store.trained(on: day)) }
                 .animation(.smooth(duration: 0.5), value: eaten)
@@ -96,8 +99,7 @@ struct FoodView: View {
                 .font(.footnote)
                 .monospacedDigit()
                 .foregroundStyle(Color.muted)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -122,6 +124,7 @@ struct FoodView: View {
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
+        .tint(Color.ink)
         .accessibilityLabel(title)
     }
 
@@ -172,9 +175,9 @@ struct FoodView: View {
                 Button { again(meal) } label: {
                     HStack(spacing: 12) {
                         MealRow(meal: meal, showsTime: false)
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title2)
-                            .foregroundStyle(Color.brand)
+                        Image(systemName: "plus.circle")
+                            .font(.title3)
+                            .foregroundStyle(Color.ink)
                     }
                 }
                 .buttonStyle(.plain)
@@ -190,7 +193,6 @@ struct FoodView: View {
                 .font(.display(20))
                 .foregroundStyle(Color.ink)
                 .textCase(nil)
-                .padding(.leading, 6)
         }
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets(top: 12, leading: 24, bottom: 12, trailing: 24))
@@ -221,6 +223,7 @@ struct FoodView: View {
                     .padding(.vertical, 4)
             }
             .buttonStyle(.glass)
+            .tint(Color.ink)
             .padding(.bottom, 12)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: meal.id) {
@@ -394,37 +397,43 @@ struct MealView: View {
                             .font(.footnote)
                             .foregroundStyle(Color.ink.opacity(0.72))
                     }
-                    GlassEffectContainer(spacing: 10) {
-                        VStack(spacing: 10) {
-                            Button {
-                                withAnimation(.snappy) { store.update(meal) }
-                                Haptics.success()
-                                dismiss()
-                            } label: { WideLabel("Uložit změny") }
-                                .buttonStyle(.glassProminent)
-                                .disabled(original == meal)
-                            Button {
-                                withAnimation(.snappy) { store.toggleSaved(meal) }
-                                Haptics.light()
-                            } label: { WideLabel(store.isSaved(meal) ? "Odebrat z uložených" : "Přidat do uložených") }
-                                .buttonStyle(.glass)
-                            Button(role: .destructive) {
-                                withAnimation(.snappy) { store.delete(meal) }
-                                dismiss()
-                            } label: { WideLabel("Smazat jídlo") }
-                                .buttonStyle(.glass)
-                        }
-                    }
-                    .padding(.top, 14)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 20)
             }
+            .safeAreaBar(edge: .bottom) {
+                if let original, original != meal {
+                    Button {
+                        withAnimation(.snappy) { store.update(meal) }
+                        Haptics.success()
+                        dismiss()
+                    } label: { WideLabel("Uložit změny") }
+                        .buttonStyle(.glassProminent)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 8)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.snappy, value: original == meal)
             .navigationTitle(CzDate.text(meal.date, "EEEE H:mm"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Zavřít", systemImage: "xmark") { dismiss() }
+                        .tint(Color.ink)
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button(store.isSaved(meal) ? "Odebrat z uložených" : "Uložit mezi jídla",
+                           systemImage: store.isSaved(meal) ? "bookmark.fill" : "bookmark") {
+                        withAnimation(.snappy) { store.toggleSaved(meal) }
+                        Haptics.light()
+                    }
+                    .tint(Color.ink)
+                    Button("Smazat jídlo", systemImage: "trash") {
+                        withAnimation(.snappy) { store.delete(meal) }
+                        dismiss()
+                    }
+                    .tint(Color.ink)
                 }
             }
         }
@@ -460,6 +469,7 @@ struct GoalsView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Zavřít", systemImage: "xmark") { dismiss() }
+                        .tint(Color.ink)
                 }
             }
         }

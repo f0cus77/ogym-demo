@@ -61,7 +61,7 @@ struct HomeView: View {
 
     private var hero: some View {
         // Panely leží přes spodek kruhů, aby sklo mělo co lámat.
-        VStack(spacing: -46) {
+        VStack(spacing: -48) {
             LogoRings(size: ringSize, outer: outer, inner: inner) { dotButton }
                 .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: store.pass)
             if store.isEmpty { emptyPanel } else { readings }
@@ -70,7 +70,7 @@ struct HomeView: View {
 
     private var dotButton: some View {
         let side = ringSize * LogoGeometry.dot
-        let active = store.pass != nil
+        let active = store.pass?.isValid(AppClock.now) == true
         return Button {
             if active { ui.openCard(from: "dot") } else { ui.tab = .passes }
         } label: {
@@ -89,24 +89,27 @@ struct HomeView: View {
     // MARK: Čísla
 
     private var readings: some View {
-        GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
-                passTile
-                kcalTile
-            }
+        // Horních 48 bodů panelu patří kruhu pod ním, čísla začínají až pod ním.
+        HStack(alignment: .top, spacing: 0) {
+            passTile
+            Divider().frame(height: 62).padding(.top, 6)
+            kcalTile
         }
+        .padding(.top, 56)
+        .padding(.bottom, 18)
+        .glassEffect(options.regularGlass ? .regular.interactive() : .clear.interactive(), in: .rect(cornerRadius: 32))
     }
 
     private var passTile: some View {
         let reading = store.pass?.reading(AppClock.now)
+        let valid = store.pass?.isValid(AppClock.now) == true
         return Button { ui.tab = .passes } label: {
             ReadingTile(which: .outer,
                         number: reading.map { cz($0.number) } ?? "–",
                         suffix: reading?.of,
-                        caption: reading?.caption ?? "Vybrat permanentku")
+                        caption: valid ? (reading?.caption ?? "") : "Vybrat permanentku")
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28))
     }
 
     private var kcalTile: some View {
@@ -118,7 +121,6 @@ struct HomeView: View {
                         caption: left >= 0 ? "kcal dnes zbývá" : "kcal nad cíl")
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28))
     }
 
     private var emptyPanel: some View {
@@ -141,10 +143,12 @@ struct HomeView: View {
                         Haptics.success()
                     } label: { WideLabel("Naplnit ukázkou") }
                         .buttonStyle(.glass)
+                        .tint(Color.ink)
                 }
             }
         }
         .padding(20)
+        .padding(.top, 22)
         .frame(maxWidth: .infinity)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
     }
@@ -217,6 +221,7 @@ struct HomeView: View {
                 }
                 Button("Vymazat všechno", systemImage: "trash", role: .destructive) { confirmClear = true }
             }
+            .tint(Color.ink)
         }
     }
 
@@ -235,8 +240,6 @@ struct ReadingTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            RingKey(which: which)
-                .padding(.bottom, 10)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(number)
                     .font(.display(40, relativeTo: .largeTitle))
@@ -251,15 +254,18 @@ struct ReadingTile: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            Text(caption)
-                .font(.subheadline)
-                .foregroundStyle(Color.ink.opacity(0.72))
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
+            HStack(spacing: 7) {
+                RingKey(which: which)
+                Text(caption)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(18)
-        .contentShape(RoundedRectangle(cornerRadius: 28))
+        .padding(.horizontal, 20)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }
@@ -288,6 +294,9 @@ struct InfoView: View {
                     LabeledContent("Sobota a neděle", value: "7:00–21:00")
                 } header: {
                     Text(Gym.status(at: AppClock.now))
+                        .font(.display(22))
+                        .foregroundStyle(Color.ink)
+                        .textCase(nil)
                 } footer: {
                     Text("Poslední vstup je hodinu před zavřením. Svátky ověř na o-gym.cz.")
                 }
@@ -306,6 +315,7 @@ struct InfoView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Zavřít", systemImage: "xmark") { dismiss() }
+                        .tint(Color.ink)
                 }
             }
         }

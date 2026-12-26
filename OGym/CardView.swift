@@ -29,6 +29,7 @@ struct CardView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Zavřít", systemImage: "xmark") { dismiss() }
+                        .tint(Color.ink)
                 }
             }
             .navigationTitle("Karta na vstup")
@@ -65,9 +66,10 @@ struct CardView: View {
         .padding(22)
         .frame(maxWidth: .infinity, maxHeight: 520, alignment: .leading)
         .background(alignment: .topTrailing) {
-            LogoRings(size: 330, outer: pass.ring(AppClock.now), inner: 1,
-                      on: .white, off: .white.opacity(0.22)) { DotMark(on: true, color: .white) }
-                .offset(x: 132, y: 44)
+            LogoRings(size: 222, outer: pass.ring(AppClock.now), inner: 1,
+                      on: .white, off: .white.opacity(0.26)) { DotMark(on: true, color: .white) }
+                .padding(.top, 38)
+                .padding(.trailing, 24)
                 .accessibilityHidden(true)
         }
         .background(Color.brand)
@@ -115,6 +117,7 @@ struct CardView: View {
                 if entered {
                     Button { dismiss() } label: { WideLabel("Hotovo") }
                         .buttonStyle(.glass)
+                        .tint(Color.ink)
                 } else if valid {
                     Button { enter() } label: { WideLabel("Zkusit vstup") }
                         .buttonStyle(.glassProminent)

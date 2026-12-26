@@ -104,13 +104,20 @@ struct PassesView: View {
                           off: Color.ink.opacity(0.22)) { DotMark(on: selected) }
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.ink)
-                    if let detail = detail(item) {
-                        Text(detail)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(item.title)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.ink)
+                        if item.best {
+                            Text("Nejvýhodnější")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.brand)
+                        }
+                    }
+                    if let unit = item.unitPrice(ui.tariff) {
+                        Text(unit)
                             .font(.footnote)
-                            .foregroundStyle(item.best ? Color.brand : Color.muted)
+                            .foregroundStyle(Color.muted)
                     }
                 }
                 Spacer(minLength: 8)
@@ -134,11 +141,6 @@ struct PassesView: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
-
-    private func detail(_ item: PassOffer) -> String? {
-        guard let unit = item.unitPrice(ui.tariff) else { return nil }
-        return item.best ? "Nejvýhodnější, \(unit)" : unit
-    }
 }
 
 /// Potvrzení na skleněném panelu.
@@ -156,6 +158,7 @@ struct ConfirmPass: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(offer.title)
                         .font(.display(28))
+                        .foregroundStyle(Color.ink)
                     Text("\(cz(offer.price(tariff))) Kč, \(tariff == .base ? "základní cena" : "cena pro studenty a seniory")")
                         .font(.subheadline)
                         .foregroundStyle(Color.ink.opacity(0.72))
@@ -167,6 +170,7 @@ struct ConfirmPass: View {
             }
             Text(store.effect(of: offer))
                 .font(.body)
+                .foregroundStyle(Color.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             VStack(spacing: 10) {
@@ -183,10 +187,9 @@ struct ConfirmPass: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .foregroundStyle(Color.ink)
         .padding(24)
         .padding(.top, 6)
-        .presentationDetents([.height(320)])
+        .presentationDetents([.height(300)])
         .presentationDragIndicator(.visible)
     }
 }

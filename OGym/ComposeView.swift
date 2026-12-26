@@ -5,7 +5,7 @@ import AVFoundation
 
 enum ComposeStart: String, Identifiable {
     case text, photo, scan
-    case demoLoading, demoResult, demoError, demoMissing
+    case demoLoading, demoResult, demoError, demoMissing, demoLiveText, demoLiveCode
     var id: String { rawValue }
 }
 
@@ -61,8 +61,10 @@ struct ComposeView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     if stage == .input {
                         Button("Zavřít", systemImage: "xmark") { dismiss() }
+                            .tint(Color.ink)
                     } else {
                         Button("Zpět", systemImage: "chevron.backward") { back() }
+                            .tint(Color.ink)
                     }
                 }
             }
@@ -118,6 +120,7 @@ struct ComposeView: View {
                         .disabled(trimmed.isEmpty)
                     Button { withAnimation(.snappy) { stage = .manual } } label: { WideLabel("Zapsat ručně") }
                         .buttonStyle(.glass)
+                        .tint(Color.ink)
                 }
             }
         }
@@ -132,11 +135,14 @@ struct ComposeView: View {
                             .buttonStyle(.glassProminent)
                         Button { open(.scanner) } label: { iconLabel("Naskenovat čárový kód", "barcode.viewfinder") }
                             .buttonStyle(.glass)
+                            .tint(Color.ink)
                         Button { open(.label) } label: { iconLabel("Vyfotit etiketu", "text.viewfinder") }
                             .buttonStyle(.glass)
+                            .tint(Color.ink)
                     }
                     PhotosPicker(selection: $picked, matching: .images) { iconLabel("Vybrat z fotek", "photo.on.rectangle") }
                         .buttonStyle(.glass)
+                        .tint(Color.ink)
                 }
             }
             Text("Talíř se rozloží na položky a odhadne se jejich váha. Gramy pak upravíš.")
@@ -176,13 +182,16 @@ struct ComposeView: View {
                         .font(.footnote)
                         .foregroundStyle(Color.ink.opacity(0.72))
                 }
-                Button { save(lines, comment) } label: { WideLabel("Uložit jídlo") }
-                    .buttonStyle(.glassProminent)
-                    .disabled(running != nil)
-                    .padding(.top, 12)
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 20)
+        }
+        .safeAreaBar(edge: .bottom) {
+            Button { save(lines, comment) } label: { WideLabel(running == nil ? "Uložit jídlo" : "Ještě počítám…") }
+                .buttonStyle(.glassProminent)
+                .disabled(running != nil)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 8)
         }
     }
 
@@ -195,6 +204,7 @@ struct ComposeView: View {
             VStack(spacing: 6) {
                 Text(failure.message)
                     .font(.headline)
+                    .foregroundStyle(Color.ink)
                 if failure.notFound {
                     Text("Vyfoť etiketu s výživovými údaji, hodnoty se z ní přečtou.")
                         .font(.subheadline)
@@ -215,10 +225,10 @@ struct ComposeView: View {
                     }
                     Button { withAnimation(.snappy) { stage = .manual } } label: { WideLabel("Zapsat ručně") }
                         .buttonStyle(.glass)
+                        .tint(Color.ink)
                 }
             }
         }
-        .foregroundStyle(Color.ink)
         .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -280,8 +290,11 @@ struct ComposeView: View {
                      FoodItem(name: "Rohlík", amount: 43, kcal100: 285, protein100: 9, carbs100: 57),
                      FoodItem(name: "Káva s mlékem", unit: "ml", amount: 200, kcal100: 20, protein100: 1.2, carbs100: 1.8)]
             comment = "Ukázkový výsledek. Vejce počítaná jako velikost M."
-            detent = .large
             stage = .result
+        case .demoLiveText:
+            send(.text("dvě vejce, rohlík a 250 g tvarohu"))
+        case .demoLiveCode:
+            send(.barcode("5449000000996"))
         case .demoError:
             lastRequest = .text("ukázka")
             failure = FoodError(message: "Jsi offline. Počítání potřebuje internet.", offline: true)
@@ -312,7 +325,7 @@ struct ComposeView: View {
                     withAnimation(.snappy) {
                         lines.append(item)
                         stage = .result
-                        detent = .large
+                        if lines.count > 2 { detent = .large }
                     }
                     Haptics.light()
                 }
