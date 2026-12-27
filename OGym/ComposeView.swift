@@ -115,7 +115,7 @@ struct ComposeView: View {
             GlassEffectContainer(spacing: 10) {
                 VStack(spacing: 10) {
                     Button { send(.text(trimmed)) } label: { WideLabel("Spočítat") }
-                        .buttonStyle(.glassProminent)
+                        .primaryGlass()
                         .disabled(trimmed.isEmpty)
                     Button { withAnimation(.snappy) { stage = .manual } } label: { WideLabel("Zapsat ručně") }
                         .buttonStyle(.glass)
@@ -131,7 +131,7 @@ struct ComposeView: View {
                 VStack(spacing: 10) {
                     if hasCamera {
                         Button { open(.food) } label: { iconLabel("Vyfotit jídlo", "camera") }
-                            .buttonStyle(.glassProminent)
+                            .primaryGlass()
                         Button { open(.scanner) } label: { iconLabel("Naskenovat čárový kód", "barcode.viewfinder") }
                             .buttonStyle(.glass)
                             .tint(Color.ink)
@@ -151,16 +151,11 @@ struct ComposeView: View {
         }
     }
 
-    private func iconLabel(_ title: String, _ icon: String) -> some View {
-        Label(title, systemImage: icon)
-            .font(.headline)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-    }
+    private func iconLabel(_ title: String, _ icon: String) -> some View { WideLabel(title, icon: icon) }
 
     private var loading: some View {
         VStack(spacing: 18) {
-            SpinningRings(size: 96)
+            SpinningRings(size: 128)
             Text(lastRequest?.isBarcode == true ? "Hledám produkt…" : "Počítám…")
                 .font(.headline)
                 .foregroundStyle(Color.ink)
@@ -187,7 +182,7 @@ struct ComposeView: View {
         }
         .safeAreaBar(edge: .bottom) {
             Button { save(lines, comment) } label: { WideLabel(running == nil ? "Uložit jídlo" : "Ještě počítám…") }
-                .buttonStyle(.glassProminent)
+                .primaryGlass()
                 .disabled(running != nil)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 8)
@@ -216,11 +211,11 @@ struct ComposeView: View {
                     if failure.notFound {
                         if hasCamera {
                             Button { open(.label) } label: { WideLabel("Vyfotit etiketu") }
-                                .buttonStyle(.glassProminent)
+                                .primaryGlass()
                         }
                     } else if let lastRequest {
                         Button { send(lastRequest) } label: { WideLabel("Zkusit znovu") }
-                            .buttonStyle(.glassProminent)
+                            .primaryGlass()
                     }
                     Button { withAnimation(.snappy) { stage = .manual } } label: { WideLabel("Zapsat ručně") }
                         .buttonStyle(.glass)
@@ -245,7 +240,7 @@ struct ComposeView: View {
                     save([FoodItem(name: name.isEmpty ? "Jídlo" : name, unit: "ks", amount: 1,
                                    kcal100: number(manualKcal) * 100, protein100: number(manualProtein) * 100)], "")
                 } label: { WideLabel("Uložit jídlo") }
-                    .buttonStyle(.glassProminent)
+                    .primaryGlass()
                     .disabled(number(manualKcal) <= 0)
             }
             .listRowBackground(Color.clear)
@@ -387,17 +382,11 @@ struct ComposeView: View {
     }
 }
 
-/// Čekání: logo, které se točí jako kotouč na ose.
+/// Čekání: kotouč, který se točí na ose.
 struct SpinningRings: View {
     let size: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            LogoRings(size: size, outer: .progress(0.3), inner: 1, off: Color.ink.opacity(0.1)) { DotMark(on: true) }
-                .rotationEffect(.degrees(reduceMotion ? 0 : (t * 300).truncatingRemainder(dividingBy: 360)))
-        }
-        .accessibilityHidden(true)
+        PlateView(size: size, outer: .segments(total: 10, filled: 7), inner: 0.6, endless: true)
     }
 }

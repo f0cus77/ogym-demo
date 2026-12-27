@@ -26,7 +26,6 @@ struct OGymApp: App {
             Group {
                 if AppClock.isDemo { DemoRoot() } else { RootView(store: AppStore(), ui: UIState()) }
             }
-            .preferredColorScheme(.light)
             .tint(Color.brand)
             .environment(\.locale, Locale(identifier: "cs_CZ"))
         }
@@ -66,6 +65,7 @@ struct RootView: View {
             CardView(startEntered: options.cardEntered)
                 .navigationTransition(.zoom(sourceID: ui.cardSource, in: cardSpace))
         }
+        .background(ThemeAnchor().accessibilityHidden(true))
         .environment(store)
         .environment(ui)
     }

@@ -67,19 +67,19 @@ struct PassesView: View {
             Button { confirming = offer } label: {
                 Text("Pořídit")
                     .font(.headline)
+                    .foregroundStyle(Color.onBrand)
                     .padding(.horizontal, 22)
                     .padding(.vertical, 8)
             }
-            .buttonStyle(.glassProminent)
+            .primaryGlass()
             .padding(.top, 14)
         }
         .frame(maxWidth: .infinity, minHeight: 262, alignment: .leading)
         .background(alignment: .trailing) {
             // Kruh se dělí podle vybrané permanentky.
-            LogoRings(size: 270, outer: .segments(total: offer.segments, filled: offer.segments), inner: 0) {
-                DotMark(on: true)
-            }
-            .offset(x: 118)
+            PlateView(size: 270, outer: .segments(total: offer.segments, filled: offer.segments), inner: 1,
+                      paused: ui.tab != .passes)
+                .offset(x: 118)
             .accessibilityHidden(true)
         }
     }
@@ -110,8 +110,11 @@ struct PassesView: View {
                             .foregroundStyle(Color.ink)
                         if item.best {
                             Text("Nejvýhodnější")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Color.brand)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color.onBrand)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Color.brand, in: Capsule())
                         }
                     }
                     if let unit = item.unitPrice(ui.tariff) {
@@ -180,7 +183,7 @@ struct ConfirmPass: View {
                     dismiss()
                     ui.tab = .home
                 } label: { WideLabel("Aktivovat ukázku") }
-                    .buttonStyle(.glassProminent)
+                    .primaryGlass()
                 Text("Nic se neplatí. V ostré appce by tu byla platba.")
                     .font(.footnote)
                     .foregroundStyle(Color.ink.opacity(0.72))

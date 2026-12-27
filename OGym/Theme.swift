@@ -1,14 +1,28 @@
 import SwiftUI
 import UIKit
 
-// Barvy: bílá, černá a jejich červená z webu o-gym.cz. Jediný akcent.
+// Barvy: bílá, skoro černá a antracit z jejich loga. Žádný barevný akcent.
 extension Color {
-    static let ground = Color.white
-    static let plate = Color(red: 0.957, green: 0.957, blue: 0.961)
-    static let track = Color(red: 0.910, green: 0.910, blue: 0.922)
-    static let ink = Color(red: 0.078, green: 0.078, blue: 0.086)
-    static let muted = Color(red: 0.400, green: 0.400, blue: 0.424)
-    static let brand = Color(red: 0.804, green: 0.082, blue: 0.169)
+    private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
+        func ui(_ hex: UInt32) -> UIColor {
+            UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                    blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        }
+        let (day, night) = (ui(light), ui(dark))
+        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? night : day })
+    }
+
+    static let ground = pair(0xFFFFFF, 0x101211)
+    static let plate = pair(0xF3F4F3, 0x1F2321)
+    static let track = pair(0xE3E5E4, 0x2C302E)
+    static let ink = pair(0x1A1C1B, 0xF1F3F2)
+    static let muted = pair(0x616664, 0x9DA3A0)
+    /// Barva loga, plných dílků a hlavního tlačítka.
+    static let brand = pair(0x464A49, 0xDDE1DF)
+    /// Text na hlavním tlačítku.
+    static let onBrand = pair(0xFFFFFF, 0x101211)
+    /// Karta na vstup zůstává tmavá v obou režimech.
+    static let card = pair(0x3A3E3D, 0x262A28)
 }
 
 extension Font {
@@ -19,6 +33,7 @@ extension Font {
 }
 
 enum Haptics {
+    static func tick(_ strength: Double) { UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: strength) }
     static func light() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     static func select() { UISelectionFeedbackGenerator().selectionChanged() }
     static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }

@@ -4,6 +4,7 @@ struct FoodView: View {
     let options: DemoOptions
 
     @Environment(AppStore.self) private var store
+    @Environment(UIState.self) private var ui
     @State private var day = AppClock.now
     @State private var compose: ComposeStart?
     @State private var detail: Meal?
@@ -81,12 +82,11 @@ struct FoodView: View {
             }
             .foregroundStyle(Color.ink)
             Spacer(minLength: 0)
-            LogoRings(size: typeSize.isAccessibilitySize ? 96 : 150,
+            PlateView(size: typeSize.isAccessibilitySize ? 96 : 150,
                       outer: .progress(eaten / max(1, store.goals.kcal)),
-                      inner: protein / max(1, store.goals.protein)) { DotMark(on: store.trained(on: day)) }
-                .animation(.smooth(duration: 0.5), value: eaten)
-                .animation(.smooth(duration: 0.5), value: day)
-                .accessibilityHidden(true)
+                      inner: protein / max(1, store.goals.protein),
+                      dot: store.trained(on: day) ? .on : .off,
+                      paused: ui.tab != .food || compose != nil)
         }
         .padding(.top, 8)
         .accessibilityElement(children: .combine)
@@ -109,7 +109,7 @@ struct FoodView: View {
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 10) {
                 Button { compose = .text } label: { WideLabel("Zapsat jídlo") }
-                    .buttonStyle(.glassProminent)
+                    .primaryGlass()
                 iconButton("Vyfotit jídlo", "camera") { compose = .photo }
                 iconButton("Naskenovat čárový kód", "barcode.viewfinder") { compose = .scan }
             }
@@ -408,7 +408,7 @@ struct MealView: View {
                         Haptics.success()
                         dismiss()
                     } label: { WideLabel("Uložit změny") }
-                        .buttonStyle(.glassProminent)
+                        .primaryGlass()
                         .padding(.horizontal, 24)
                         .padding(.vertical, 8)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -460,7 +460,7 @@ struct GoalsView: View {
                     Haptics.success()
                     dismiss()
                 } label: { WideLabel("Uložit cíl") }
-                    .buttonStyle(.glassProminent)
+                    .primaryGlass()
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 8)

@@ -41,32 +41,55 @@ jobs:
           name: OGym.ipa
           path: build/OGym.ipa
           retention-days: 30
-      - name: Screenshoty ze simulátoru
-        continue-on-error: true
+
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Projekt (XcodeGen)
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          brew install xcodegen >/dev/null
+          xcodegen generate
+      - name: Build pro simulátor
         run: |
           xcodebuild -project OGym.xcodeproj -scheme OGym -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO | tail -3
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build-for-testing > sim.log 2>&1 || true
+          grep -E "error:|BUILD" sim.log | sort -u | head -40 || true
+          find build/sim -path "*Debug-iphonesimulator/OGym.app" -maxdepth 5 | grep -q OGym.app
+      - name: Simulátor
+        run: |
           RT=$(xcrun simctl list runtimes | grep -E "^iOS (2[6-9]|[3-9][0-9])" | tail -1 | grep -oE "com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+")
           DT=$(xcrun simctl list devicetypes | grep -E "iPhone 16 Pro \(" | tail -1 | grep -oE "com.apple.CoreSimulator.SimDeviceType.[A-Za-z0-9-]+")
           echo "$RT $DT"
           DEV=$(xcrun simctl create OGym "$DT" "$RT")
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b
           xcrun simctl status_bar "$DEV" override --time "18:00" --batteryState charged --batteryLevel 100 --cellularBars 4 || true
+          xcrun simctl ui "$DEV" appearance light
           APP=$(find build/sim -path "*Debug-iphonesimulator/OGym.app" -maxdepth 5 | head -1)
           xcrun simctl install "$DEV" "$APP"
           mkdir -p shots
-          xcrun simctl ui "$DEV" appearance light
+      - name: Screenshoty
+        run: |
           shot() {
             xcrun simctl launch --terminate-running-process "$DEV" app.ogym.demo -demo -screen "$1" -AppleLanguages "(cs)" -AppleLocale cs_CZ "${@:3}" >/dev/null
-            sleep 6
+            sleep 5
             xcrun simctl io "$DEV" screenshot "shots/$2.png" >/dev/null
           }
+          # první spuštění po instalaci je pomalé, ať nezkazí první obrázek
+          shot home warmup; sleep 4; rm -f shots/warmup.png
           for s in home home-empty home-month home-used info card card-entered card-used passes passes-quarter passes-year passes-confirm \
                    food food-empty goals meal compose compose-photo compose-loading compose-result compose-error compose-missing; do
-            shot $s $s
+            shot $s $s -ogym.vzhled light
           done
-          shot home home-xl -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
-          shot food food-xl -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          for s in home home-empty home-month home-used info card card-entered card-used passes passes-year passes-confirm \
+                   food food-empty goals meal compose compose-photo compose-loading compose-result compose-error; do
+            shot $s dark-$s -ogym.vzhled dark
+          done
+          shot home home-xl -ogym.vzhled light -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
+          shot food dark-food-xl -ogym.vzhled dark -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL
           # Skutečné volání serveru jen při ručním spuštění.
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             for s in compose-live-text compose-live-code; do
@@ -75,6 +98,24 @@ jobs:
               xcrun simctl io "$DEV" screenshot "shots/$s.png" >/dev/null
             done
           fi
+      - name: Video startu
+        continue-on-error: true
+        run: |
+          xcrun simctl terminate "$DEV" app.ogym.demo || true
+          xcrun simctl io "$DEV" recordVideo --codec h264 --force shots/start.mp4 &
+          REC=$!; sleep 2
+          xcrun simctl launch "$DEV" app.ogym.demo -demo -screen home -AppleLanguages "(cs)" -AppleLocale cs_CZ >/dev/null
+          sleep 6; kill -INT $REC; wait $REC || true
+      - name: Test logo a režim (s videem)
+        run: |
+          xcrun simctl io "$DEV" recordVideo --codec h264 --force shots/test.mp4 &
+          REC=$!
+          xcodebuild test-without-building -project OGym.xcodeproj -scheme OGym -configuration Debug \
+            -destination "id=$DEV" -derivedDataPath build/sim > test.log 2>&1 && OK=1 || OK=0
+          kill -INT $REC; wait $REC || true
+          grep -E "error:|Test Case|TEST|failed" test.log | sort -u | head -40 || true
+          cp test.log shots/ || true
+          test "$OK" = 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:

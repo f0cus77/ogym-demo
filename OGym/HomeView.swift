@@ -9,7 +9,12 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var width: CGFloat = 390
-    @State private var drawn = false
+    /// Start: nejdřív celé logo jako na jejich profilovce, pak se rozloží na ukazatel.
+    @State private var live = false
+    @State private var landed = false
+    @State private var lettersUp = false
+    @State private var ringFrame = CGRect.zero
+    @State private var markFrame = CGRect.zero
     @State private var showInfo = false
     @State private var confirmClear = false
 
@@ -20,7 +25,11 @@ struct HomeView: View {
             ScrollView {
                 VStack(spacing: 28) {
                     hero
-                    if !store.isEmpty { visits }
+                    if !store.isEmpty {
+                        visits
+                            .opacity(live ? 1 : 0)
+                            .offset(y: live ? 0 : 48)
+                    }
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
@@ -29,6 +38,7 @@ struct HomeView: View {
             .background(Color.ground)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .toolbar { barItems }
+            .toolbarVisibility(live ? .visible : .hidden, for: .tabBar)
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showInfo) { InfoView() }
             .confirmationDialog("Vymazat permanentku, vstupy i jídla?", isPresented: $confirmClear, titleVisibility: .visible) {
@@ -37,34 +47,69 @@ struct HomeView: View {
                 }
             }
         }
-        .onAppear {
-            guard !drawn else { return }
+        .overlay { if !landed { lockup } }
+        .task { await start() }
+    }
+
+    // MARK: Start
+
+    private static let small: CGFloat = 0.62
+    private static let drop: CGFloat = 78
+
+    private func start() async {
+        guard !live else { return }
+        guard !reduceMotion else {
+            live = true
+            landed = true
             showInfo = options.showInfo
-            withAnimation(reduceMotion ? nil : .smooth(duration: 0.9)) { drawn = true }
+            return
         }
+        try? await Task.sleep(for: .milliseconds(180))
+        lettersUp = true
+        try? await Task.sleep(for: .milliseconds(820))
+        withAnimation(.spring(duration: 0.72, bounce: 0.12)) { live = true } completion: { landed = true }
+        showInfo = options.showInfo
+    }
+
+    /// Nápis pod kruhy. Po startu odletí na svoje místo v liště.
+    private var lockup: some View {
+        let docked = live && markFrame.width > 0
+        let ring = ringSize * Self.small
+        let wide = docked ? markFrame.width : ring * 1.24
+        let y = ringFrame.midY + Self.drop + ring * 0.69 + ring * 1.24 * WordmarkShapes.ratio / 2
+        return GeometryReader { _ in
+            RisingWordmark(shown: lettersUp, width: wide)
+                .foregroundStyle(docked ? Color.ink : Color.brand)
+                .position(x: docked ? markFrame.midX : ringFrame.midX, y: docked ? markFrame.midY : y)
+                .opacity(live && !docked ? 0 : 1)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     // MARK: Kruhy
 
-    private var outer: RingFill {
-        guard let pass = store.pass else { return .progress(0) }
-        let ring = pass.ring(AppClock.now)
-        guard !drawn else { return ring }
-        switch ring {
-        case .segments(let total, _): return .segments(total: total, filled: 0)
-        case .progress: return .progress(0)
-        }
-    }
-
+    private var outer: RingFill { store.pass?.ring(AppClock.now) ?? .progress(0) }
     private var eaten: Double { store.kcal(on: AppClock.now) }
-    private var inner: Double { drawn ? eaten / max(1, store.goals.kcal) : 0 }
+    private var inner: Double { eaten / max(1, store.goals.kcal) }
 
     private var hero: some View {
-        // Logo zůstává celé. Sklo přes jeho spodek vypadalo na bílé jako rozbitý kruh.
         VStack(spacing: 22) {
-            LogoRings(size: ringSize, outer: outer, inner: inner) { dotButton }
-                .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: store.pass)
-            if store.isEmpty { emptyPanel } else { readings }
+            ZStack {
+                PlateView(size: ringSize, outer: outer, inner: inner, dot: .button, whole: !live, hero: true,
+                          paused: ui.tab != .home || ui.showCard)
+                dotButton
+            }
+            .frame(width: ringSize, height: ringSize)
+            .scaleEffect(live ? 1 : Self.small)
+            .offset(y: live ? 0 : Self.drop)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if !landed { ringFrame = $0 } }
+            Group {
+                if store.isEmpty { emptyPanel } else { readings }
+            }
+            .opacity(live ? 1 : 0)
+            .offset(y: live ? 0 : 36)
         }
     }
 
@@ -76,13 +121,17 @@ struct HomeView: View {
         } label: {
             Image(systemName: active ? "barcode" : "plus")
                 .font(.system(size: side * 0.4, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.onBrand)
+                .contentTransition(.symbolEffect(.replace))
+                .opacity(live ? 1 : 0)
+                .scaleEffect(live ? 1 : 0.6)
                 .frame(width: side, height: side)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.tint(Color.brand).interactive(), in: .circle)
         .matchedTransitionSource(id: "dot", in: cardSpace)
+        .allowsHitTesting(live)
         .accessibilityLabel(active ? "Ukázat kartu na vstup" : "Vybrat permanentku")
     }
 
@@ -135,7 +184,7 @@ struct HomeView: View {
             GlassEffectContainer(spacing: 10) {
                 VStack(spacing: 10) {
                     Button { ui.tab = .passes } label: { WideLabel("Vybrat permanentku") }
-                        .buttonStyle(.glassProminent)
+                        .primaryGlass()
                     Button {
                         withAnimation(.snappy) { store.fillSample() }
                         Haptics.success()
@@ -196,10 +245,13 @@ struct HomeView: View {
                         .resizable()
                         .scaledToFit()
                         .frame(height: 19)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if !landed { markFrame = $0 } }
+                        .opacity(landed ? 1 : 0)
                     Text(Gym.status(at: AppClock.now))
                         .font(.caption)
                         .foregroundStyle(Color.muted)
                         .fixedSize()
+                        .opacity(live ? 1 : 0)
                 }
                 .foregroundStyle(Color.ink)
             }
@@ -207,6 +259,11 @@ struct HomeView: View {
             .accessibilityLabel("O'GYM. \(Gym.status(at: AppClock.now)). Otevřít kontakt a otevírací dobu.")
         }
         .sharedBackgroundVisibility(.hidden)
+
+        if live {
+            ToolbarItem(placement: .topBarTrailing) { ThemeSwitch() }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
 
         ToolbarItem(placement: .topBarTrailing) {
             Menu("Víc", systemImage: "ellipsis") {
@@ -269,12 +326,34 @@ struct ReadingTile: View {
 
 struct WideLabel: View {
     let text: String
-    init(_ text: String) { self.text = text }
+    let icon: String?
+    @Environment(\.onPrimaryGlass) private var primary
+    @Environment(\.isEnabled) private var enabled
+
+    init(_ text: String, icon: String? = nil) {
+        self.text = text
+        self.icon = icon
+    }
+
     var body: some View {
-        Text(text)
-            .font(.headline)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
+        Group {
+            if let icon { Label(text, systemImage: icon) } else { Text(text) }
+        }
+        .font(.headline)
+        .foregroundStyle(primary && enabled ? AnyShapeStyle(Color.onBrand) : AnyShapeStyle(.foreground))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+}
+
+extension EnvironmentValues {
+    /// Popisek leží na hlavním tlačítku. To je ve světlém režimu tmavé a v tmavém světlé.
+    @Entry var onPrimaryGlass = false
+}
+
+extension View {
+    func primaryGlass() -> some View {
+        buttonStyle(.glassProminent).environment(\.onPrimaryGlass, true)
     }
 }
 

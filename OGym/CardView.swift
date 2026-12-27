@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import CoreImage.CIFilterBuiltins
 
-/// Karta na vstup: červená plocha, logo jako ukazatel, dole kód.
+/// Karta na vstup: antracitová plocha, kotouč jako ukazatel, dole kód.
 struct CardView: View {
     var startEntered = false
 
@@ -66,13 +66,11 @@ struct CardView: View {
         .padding(22)
         .frame(maxWidth: .infinity, maxHeight: 520, alignment: .leading)
         .background(alignment: .topTrailing) {
-            LogoRings(size: 222, outer: pass.ring(AppClock.now), inner: 1,
-                      on: .white, off: .white.opacity(0.26)) { DotMark(on: true, color: .white) }
+            PlateView(size: 222, outer: pass.ring(AppClock.now), inner: 1, onCard: true)
                 .padding(.top, 38)
                 .padding(.trailing, 24)
-                .accessibilityHidden(true)
         }
-        .background(Color.brand)
+        .background(Color.card)
         .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
         .accessibilityElement(children: .combine)
     }
@@ -108,6 +106,8 @@ struct CardView: View {
         .padding(16)
         .frame(maxWidth: .infinity)
         .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        // Čtečka potřebuje černou na bílé, i když je appka tmavá.
+        .environment(\.colorScheme, .light)
     }
 
     @ViewBuilder private func actions(_ pass: GymPass) -> some View {
@@ -120,13 +120,13 @@ struct CardView: View {
                         .tint(Color.ink)
                 } else if valid {
                     Button { enter() } label: { WideLabel("Zkusit vstup") }
-                        .buttonStyle(.glassProminent)
+                        .primaryGlass()
                 } else {
                     Button {
                         ui.tab = .passes
                         dismiss()
                     } label: { WideLabel("Vybrat novou permanentku") }
-                        .buttonStyle(.glassProminent)
+                        .primaryGlass()
                 }
             }
             Text("Ukázkový kód, turniket neotevře.")
