@@ -429,8 +429,22 @@ enum PlateRenderer {
         }
         let from = a.a0 * 2 * Double.pi - Double.pi / 2
         let to = a.a1 * 2 * Double.pi - Double.pi / 2
-        path.move(to: CGPoint(x: c.x + r * cos(from), y: c.y + r * sin(from)))
-        path.addArc(center: c, radius: r, startAngle: .radians(from), endAngle: .radians(to), clockwise: false)
+        // Z křivek, ne přes addArc. Ten by od pera k začátku oblouku přidal nepatrnou čárku a z ní při tlustém tahu trčí špička.
+        let parts = max(1, Int(((to - from) / (Double.pi / 4)).rounded(.up)))
+        let step = (to - from) / Double(parts)
+        let k: Double = 4.0 / 3.0 * tan(step / 4)
+        /// Bod na kružnici, posunutý o `t` poloměrů ve směru tečny.
+        func point(_ angle: Double, _ t: Double) -> CGPoint {
+            let x: Double = cos(angle) - t * sin(angle)
+            let y: Double = sin(angle) + t * cos(angle)
+            return CGPoint(x: Double(c.x) + r * x, y: Double(c.y) + r * y)
+        }
+        path.move(to: point(from, 0))
+        for i in 0..<parts {
+            let u = from + step * Double(i)
+            let w = u + step
+            path.addCurve(to: point(w, 0), control1: point(u, k), control2: point(w, -k))
+        }
     }
 
     private static func disc(_ r: Double, _ c: CGPoint) -> Path {
