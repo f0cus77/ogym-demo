@@ -77,7 +77,7 @@ final class ThemeController {
         mask.path = hole(to)
         old.layer.mask = mask
 
-        let duration = 0.82
+        let duration = 0.82 * Slow.factor
         let curve = CAMediaTimingFunction(controlPoints: 0.5, 0.02, 0.18, 1)
         func animate(_ layer: CALayer, _ key: String, _ a: Any, _ b: Any) {
             let animation = CABasicAnimation(keyPath: key)
@@ -147,7 +147,7 @@ struct ThemeSwitch: View {
         } label: {
             SwitchFace(progress: dark ? 1 : 0)
                 .frame(width: 58, height: 32)
-                .animation(reduceMotion ? nil : .spring(duration: 0.62, bounce: 0.26), value: dark)
+                .animation(reduceMotion ? nil : .spring(duration: 0.62 * Slow.factor, bounce: 0.26), value: dark)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

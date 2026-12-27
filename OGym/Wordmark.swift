@@ -78,7 +78,7 @@ struct RisingWordmark: View {
                 WordmarkLetter(index: i)
                     .fill(style: FillStyle(eoFill: true))
                     .offset(y: shown ? 0 : height * 1.15)
-                    .animation(.spring(duration: 0.55, bounce: 0.18).delay(Double(i) * 0.05), value: shown)
+                    .animation(.spring(duration: 0.55 * Slow.factor, bounce: 0.18).delay(Double(i) * 0.05 * Slow.factor), value: shown)
             }
         }
         .frame(width: width, height: height)

@@ -32,6 +32,11 @@ extension Font {
     }
 }
 
+/// Zpomalení animací pro natáčení v simulátoru (`-ogym.pomalu 6`). Bez parametru 1.
+enum Slow {
+    static let factor: Double = max(1, UserDefaults.standard.double(forKey: "ogym.pomalu"))
+}
+
 enum Haptics {
     static func tick(_ strength: Double) { UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: strength) }
     static func light() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }

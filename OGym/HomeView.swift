@@ -64,24 +64,24 @@ struct HomeView: View {
             showInfo = options.showInfo
             return
         }
-        try? await Task.sleep(for: .milliseconds(180))
+        try? await Task.sleep(for: .milliseconds(180 * Slow.factor))
         lettersUp = true
-        try? await Task.sleep(for: .milliseconds(820))
-        withAnimation(.spring(duration: 0.72, bounce: 0.12)) { live = true } completion: { landed = true }
+        try? await Task.sleep(for: .milliseconds(820 * Slow.factor))
+        withAnimation(.spring(duration: 0.72 * Slow.factor, bounce: 0.12)) { live = true } completion: { landed = true }
         showInfo = options.showInfo
     }
 
     /// Nápis pod kruhy. Po startu odletí na svoje místo v liště.
     private var lockup: some View {
-        let docked = live && markFrame.width > 0
         let ring = ringSize * Self.small
-        let wide = docked ? markFrame.width : ring * 1.24
         let y = ringFrame.midY + Self.drop + ring * 0.69 + ring * 1.24 * WordmarkShapes.ratio / 2
-        return GeometryReader { _ in
-            RisingWordmark(shown: lettersUp, width: wide)
-                .foregroundStyle(docked ? Color.ink : Color.brand)
-                .position(x: docked ? markFrame.midX : ringFrame.midX, y: docked ? markFrame.midY : y)
-                .opacity(live && !docked ? 0 : 1)
+        return GeometryReader { proxy in
+            // Lišta je ve vlastním okně a svoje místo nemusí hlásit. Pak se bere, kde nápis v liště vždycky je.
+            let guess = CGRect(x: 20, y: proxy.safeAreaInsets.top + 4, width: 19 / WordmarkShapes.ratio, height: 19)
+            let target = markFrame.width > 0 && markFrame.minY > 16 ? markFrame : guess
+            RisingWordmark(shown: lettersUp, width: live ? target.width : ring * 1.24)
+                .foregroundStyle(live ? Color.ink : Color.brand)
+                .position(x: live ? target.midX : ringFrame.midX, y: live ? target.midY : y)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -263,20 +263,21 @@ struct HomeView: View {
         if live {
             ToolbarItem(placement: .topBarTrailing) { ThemeSwitch() }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) { more }
         }
+    }
 
-        ToolbarItem(placement: .topBarTrailing) {
-            Menu("Víc", systemImage: "ellipsis") {
-                Button("Kontakt a otevírací doba", systemImage: "clock") { showInfo = true }
-                Section("Ukázka") {
-                    Button("10 vstupů, 7 zbývá", systemImage: "circle.dashed") { sample("10", 3) }
-                    Button("Měsíční permanentka", systemImage: "calendar") { sample("1m", 0) }
-                    Button("Došlé vstupy", systemImage: "circle") { sample("10", 10) }
-                }
-                Button("Vymazat všechno", systemImage: "trash", role: .destructive) { confirmClear = true }
+    private var more: some View {
+        Menu("Víc", systemImage: "ellipsis") {
+            Button("Kontakt a otevírací doba", systemImage: "clock") { showInfo = true }
+            Section("Ukázka") {
+                Button("10 vstupů, 7 zbývá", systemImage: "circle.dashed") { sample("10", 3) }
+                Button("Měsíční permanentka", systemImage: "calendar") { sample("1m", 0) }
+                Button("Došlé vstupy", systemImage: "circle") { sample("10", 10) }
             }
-            .tint(Color.ink)
+            Button("Vymazat všechno", systemImage: "trash", role: .destructive) { confirmClear = true }
         }
+        .tint(Color.ink)
     }
 
     private func sample(_ offerID: String, _ used: Int) {

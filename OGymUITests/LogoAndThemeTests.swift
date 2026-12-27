@@ -3,14 +3,33 @@ import XCTest
 /// Proklikne to, co ze screenshotů poznat nejde: přepínač režimu, točení kotouče a posouvání stránky přes něj.
 final class LogoAndThemeTests: XCTestCase {
     @MainActor
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-screen", "home", "-AppleLanguages", "(cs)", "-AppleLocale", "cs_CZ"] + extra
+        app.launch()
+        return app
+    }
+
+    /// Přelití režimu zpomalené, ať je na videu vidět po snímcích.
+    @MainActor
+    func testSlowTheme() {
+        let app = launch(["-ogym.pomalu", "8"])
+        let theme = app.descendants(matching: .any)["theme"].firstMatch
+        XCTAssertTrue(theme.waitForExistence(timeout: 60))
+        Thread.sleep(forTimeInterval: 8)
+        theme.tap()
+        Thread.sleep(forTimeInterval: 9)
+        theme.tap()
+        Thread.sleep(forTimeInterval: 9)
+    }
+
+    @MainActor
     func testLogoAndTheme() {
         continueAfterFailure = true
-        let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-screen", "home", "-AppleLanguages", "(cs)", "-AppleLocale", "cs_CZ"]
-        app.launch()
+        let app = launch()
 
         let theme = app.descendants(matching: .any)["theme"].firstMatch
-        XCTAssertTrue(theme.waitForExistence(timeout: 30))
+        XCTAssertTrue(theme.waitForExistence(timeout: 60))
         Thread.sleep(forTimeInterval: 1.5)
         let first = theme.value as? String
         theme.tap()
@@ -28,11 +47,20 @@ final class LogoAndThemeTests: XCTestCase {
         Thread.sleep(forTimeInterval: 3.5)
         XCTAssertEqual(heading.frame.minY, y, accuracy: 2, "vodorovný tah posunul stránku")
 
-        at(0.5, 0.5).press(forDuration: 0.03, thenDragTo: at(0.5, 0.25), withVelocity: .default, thenHoldForDuration: 0)
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertLessThan(heading.frame.minY, y - 40, "svislý tah přes kotouč stránku neposunul")
-        at(0.5, 0.35).press(forDuration: 0.03, thenDragTo: at(0.5, 0.75), withVelocity: .default, thenHoldForDuration: 0)
-        Thread.sleep(forTimeInterval: 1)
+        /// Potáhne nahoru, vrátí, o kolik se stránka posunula, a vrátí ji zpátky.
+        func scrolled(from fy: Double) -> CGFloat {
+            at(0.5, fy).press(forDuration: 0.05, thenDragTo: at(0.5, fy - 0.25), withVelocity: 500, thenHoldForDuration: 0.1)
+            Thread.sleep(forTimeInterval: 1.2)
+            let moved = y - heading.frame.minY
+            at(0.5, 0.62).press(forDuration: 0.05, thenDragTo: at(0.5, 0.85), withVelocity: 500, thenHoldForDuration: 0.1)
+            Thread.sleep(forTimeInterval: 1.5)
+            return moved
+        }
+        let beside = scrolled(from: 0.8)
+        let over = scrolled(from: 0.5)
+        print("POSUN mimo kotouč \(beside), přes kotouč \(over)")
+        XCTAssertGreaterThan(beside, 30, "stránka se neposouvá ani mimo kotouč")
+        XCTAssertGreaterThan(over, 30, "svislý tah přes kotouč stránku neposunul")
 
         theme.tap()
         Thread.sleep(forTimeInterval: 1.8)

@@ -157,7 +157,7 @@ final class PlateEngine {
 
     func set(_ ring: RingFill, inner innerValue: Double, dot dotOn: Bool, whole nowWhole: Bool) {
         let first = !ready
-        if clock == 0 { clock = Date().timeIntervalSinceReferenceDate }
+        if clock == 0 { clock = Date().timeIntervalSinceReferenceDate / Slow.factor }
         let opening = whole && !nowWhole
         ready = true
         whole = nowWhole
@@ -420,14 +420,17 @@ final class MotionSource {
 // MARK: - Kreslení
 
 enum PlateRenderer {
-    private static func arc(_ a: PlateFrame.Arc, _ size: Double, _ c: CGPoint, radius offset: Double = 0) -> Path {
+    /// Přidá oblouk do společné cesty. Bez vlastního `move` by SwiftUI spojil konec předchozího se začátkem dalšího čarou.
+    private static func add(_ a: PlateFrame.Arc, _ size: Double, _ c: CGPoint, radius offset: Double = 0, to path: inout Path) {
         let r = max(0.1, (a.r + offset) * size)
         if a.a1 - a.a0 >= 0.9999 {
-            return Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+            path.addEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
+            return
         }
-        var p = Path()
-        p.addArc(center: c, radius: r, startAngle: .degrees(a.a0 * 360 - 90), endAngle: .degrees(a.a1 * 360 - 90), clockwise: false)
-        return p
+        let from = a.a0 * 2 * Double.pi - Double.pi / 2
+        let to = a.a1 * 2 * Double.pi - Double.pi / 2
+        path.move(to: CGPoint(x: c.x + r * cos(from), y: c.y + r * sin(from)))
+        path.addArc(center: c, radius: r, startAngle: .radians(from), endAngle: .radians(to), clockwise: false)
     }
 
     private static func disc(_ r: Double, _ c: CGPoint) -> Path {
@@ -453,8 +456,8 @@ enum PlateRenderer {
             let c = at(-depth)
             var groove = Path(), floor = Path()
             for a in arcs {
-                groove.addPath(arc(a, s, c))
-                floor.addPath(arc(a, s, CGPoint(x: c.x, y: c.y + inset * 0.7)))
+                add(a, s, c, to: &groove)
+                add(a, s, CGPoint(x: c.x, y: c.y + inset * 0.7), to: &floor)
             }
             ctx.stroke(groove, with: .color(palette.groove), style: StrokeStyle(lineWidth: width))
             ctx.stroke(floor, with: .color(palette.track), style: StrokeStyle(lineWidth: width - inset))
@@ -475,11 +478,11 @@ enum PlateRenderer {
             var big = Path(), small = Path()
             for a in visible {
                 let c = at(-outerDepth * 1.2)
-                big.addPath(arc(a, s, CGPoint(x: c.x, y: c.y + s * 0.02 * min(1.5, a.lift))))
+                add(a, s, CGPoint(x: c.x, y: c.y + s * 0.02 * min(1.5, a.lift)), to: &big)
             }
             for a in inner {
                 let c = at(-innerDepth * 1.2)
-                small.addPath(arc(a, s, CGPoint(x: c.x, y: c.y + s * 0.014)))
+                add(a, s, CGPoint(x: c.x, y: c.y + s * 0.014), to: &small)
             }
             layer.stroke(big, with: .color(palette.shadow), style: StrokeStyle(lineWidth: outerWidth * 0.92))
             layer.stroke(small, with: .color(palette.shadow), style: StrokeStyle(lineWidth: innerWidth))
@@ -493,7 +496,7 @@ enum PlateRenderer {
             for i in 0..<count {
                 let k = Double(i) / Double(count)
                 var path = Path()
-                for a in arcs { path.addPath(arc(a, s, at(-depth + depth * a.lift * k))) }
+                for a in arcs { add(a, s, at(-depth + depth * a.lift * k), to: &path) }
                 ctx.stroke(path, with: .color(palette.sideLow.mixed(palette.sideTop, k).color), style: StrokeStyle(lineWidth: width))
             }
         }
@@ -515,9 +518,9 @@ enum PlateRenderer {
             var face = Path(), turned = Path(), rim = Path()
             for a in arcs {
                 let c = at(-depth + depth * a.lift)
-                face.addPath(arc(a, s, c))
-                for q in lines { turned.addPath(arc(a, s, c, radius: width / s * q)) }
-                rim.addPath(arc(a, s, c, radius: width / s / 2 - 0.5 / s))
+                add(a, s, c, to: &face)
+                for q in lines { add(a, s, c, radius: width / s * q, to: &turned) }
+                add(a, s, c, radius: width / s / 2 - 0.5 / s, to: &rim)
             }
             ctx.stroke(face, with: metal, style: StrokeStyle(lineWidth: width))
             ctx.stroke(turned, with: .color(palette.line.opacity(0.13)), lineWidth: max(0.4, s * 0.0022))
@@ -578,7 +581,7 @@ struct PlateView: View {
         let pad = size * 0.1
         let _ = revision
         TimelineView(.animation(paused: stopped)) { context in
-            let frame = engine.frame(at: context.date.timeIntervalSinceReferenceDate, still: reduceMotion)
+            let frame = engine.frame(at: context.date.timeIntervalSinceReferenceDate / Slow.factor, still: reduceMotion)
             Canvas { ctx, canvas in
                 guard let frame else { return }
                 ctx.translateBy(x: canvas.width / 2, y: canvas.height / 2)
@@ -587,7 +590,15 @@ struct PlateView: View {
         }
         .frame(width: size + pad * 2, height: size + pad * 2)
         .overlay {
-            if hero { SpinPad(engine: engine) }
+            if hero {
+                Color.clear
+                    .contentShape(Circle())
+                    .gesture(SpinGesture(engine: engine, side: size + pad * 2))
+                    .onTapGesture {
+                        engine.pulse()
+                        Haptics.light()
+                    }
+            }
         }
         .padding(-pad)
         .accessibilityHidden(true)
@@ -613,64 +624,51 @@ struct PlateView: View {
     }
 }
 
-/// Průhledná plocha nad kotoučem. Vodorovný tah ho roztočí, svislý nechá stránce na posouvání, ťuknutí pošle tep.
-private struct SpinPad: UIViewRepresentable {
+/// Vodorovný tah kotouč roztočí, svislý nechá stránce na posouvání.
+private struct SpinGesture: UIGestureRecognizerRepresentable {
     let engine: PlateEngine
+    let side: CGFloat
 
-    func makeUIView(context: Context) -> Pad { Pad(engine: engine) }
-    func updateUIView(_ view: Pad, context: Context) {}
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
-    final class Pad: UIView, UIGestureRecognizerDelegate {
-        private let engine: PlateEngine
-        private var last = CGPoint.zero
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
 
-        init(engine: PlateEngine) {
-            self.engine = engine
-            super.init(frame: .zero)
-            backgroundColor = .clear
-            let pan = UIPanGestureRecognizer(target: self, action: #selector(panned))
-            pan.maximumNumberOfTouches = 1
-            pan.delegate = self
-            addGestureRecognizer(pan)
-            addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let place = context.converter.localLocation
+        let p = CGPoint(x: place.x - side / 2, y: place.y - side / 2)
+        let v = pan.velocity(in: pan.view)
+        let last = context.coordinator.last
+        switch pan.state {
+        case .began:
+            engine.grab()
+        case .changed:
+            engine.turn(by: angular(last, CGPoint(x: p.x - last.x, y: p.y - last.y)), speed: angular(p, v))
+        case .ended, .cancelled, .failed:
+            engine.release(speed: angular(p, v))
+        default:
+            break
         }
+        context.coordinator.last = p
+    }
 
-        required init?(coder: NSCoder) { nil }
+    /// Úhlová rychlost z posunu. U středu se nesmí rozletět.
+    private func angular(_ p: CGPoint, _ d: CGPoint) -> Double {
+        let least = pow(side * 0.24, 2)
+        return Double((p.x * d.y - p.y * d.x) / max(least, p.x * p.x + p.y * p.y))
+    }
 
-        private func fromCenter(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - bounds.midX, y: p.y - bounds.midY) }
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var last = CGPoint.zero
 
-        /// Úhlová rychlost z posunu. U středu se nesmí rozletět.
-        private func angular(_ p: CGPoint, _ d: CGPoint) -> Double {
-            let least = pow(bounds.width * 0.24, 2)
-            return Double((p.x * d.y - p.y * d.x) / max(least, p.x * p.x + p.y * p.y))
-        }
-
-        override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
-            let v = pan.velocity(in: self)
+            let v = pan.velocity(in: pan.view)
             return abs(v.x) > abs(v.y)
-        }
-
-        @objc private func panned(_ pan: UIPanGestureRecognizer) {
-            let p = fromCenter(pan.location(in: self))
-            let v = pan.velocity(in: self)
-            switch pan.state {
-            case .began:
-                last = p
-                engine.grab()
-            case .changed:
-                engine.turn(by: angular(last, CGPoint(x: p.x - last.x, y: p.y - last.y)), speed: angular(p, v))
-                last = p
-            case .ended, .cancelled, .failed:
-                engine.release(speed: angular(p, v))
-            default:
-                break
-            }
-        }
-
-        @objc private func tapped() {
-            engine.pulse()
-            Haptics.light()
         }
     }
 }
