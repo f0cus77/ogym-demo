@@ -79,7 +79,9 @@ struct HomeView: View {
             // Lišta je ve vlastním okně a svoje místo nemusí hlásit. Pak se bere, kde nápis v liště vždycky je.
             let guess = CGRect(x: 20, y: proxy.safeAreaInsets.top + 4, width: 19 / WordmarkShapes.ratio, height: 19)
             let target = markFrame.width > 0 && markFrame.minY > 16 ? markFrame : guess
-            RisingWordmark(shown: lettersUp, width: live ? target.width : ring * 1.24)
+            // Letí jako celek přes měřítko. Přepočet šířky by v letu ořízl poslední písmena.
+            RisingWordmark(shown: lettersUp, width: ring * 1.24)
+                .scaleEffect(live ? target.width / max(1, ring * 1.24) : 1)
                 .foregroundStyle(live ? Color.ink : Color.brand)
                 .position(x: live ? target.midX : ringFrame.midX, y: live ? target.midY : y)
         }
