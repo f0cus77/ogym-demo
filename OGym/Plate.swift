@@ -273,7 +273,13 @@ final class PlateEngine {
                 if segments[i].next > 0.5 { segments[i].lift.v += 7 }
                 tick(0.55)
             }
-            segments[i].lift.step(dt, 270, 19)
+            if segments[i].lift.to > 0 {
+                segments[i].lift.step(dt, 270, 19)
+            } else {
+                // Použitý dílek dosedne bez odskoku. S pružinou by se na okamžik vynořil znovu a problikl.
+                segments[i].lift.step(dt, 230, 31)
+                if segments[i].lift.x < 0 { segments[i].lift.finish() }
+            }
             segments[i].reach.step(dt, 210, 21)
         }
 
@@ -372,9 +378,10 @@ final class PlateEngine {
                 let a0 = Double(i) / Double(count) + gapSize / 2 + turned
                 let a1 = Double(i + 1) / Double(count) - gapSize / 2 + turned
                 f.slots.append(.init(r: radius + spread, a0: a0, a1: a1, lift: 0))
-                let on = s.lift.to > 0.5
-                let lift = max(0, s.lift.x) + (on ? bump(0.24 + Double(order) * 0.045) * 0.5 : 0)
-                if on { order += 1 }
+                // Tep slábne s dílkem, ať při zápisu vstupu neskočí.
+                let up = max(0, s.lift.x)
+                let lift = up + bump(0.24 + Double(order) * 0.045) * 0.5 * min(1, up)
+                if s.lift.to > 0.5 { order += 1 }
                 let twist = s.reach.x * 0.3
                 f.outer.append(.init(r: radius + spread + s.reach.x, a0: a0 + twist, a1: a1 + twist, lift: lift))
             }
@@ -461,7 +468,14 @@ enum PlateRenderer {
         let innerWidth = Double(LogoGeometry.innerWidth) * s
         let dotRadius = Double(LogoGeometry.dot) * s / 2
         let outerDepth = height, innerDepth = height * 0.62, dotDepth = height * 0.8
-        let visible = f.outer.filter { $0.lift > 0.01 && $0.a1 > $0.a0 + 0.0005 }
+        let visible = f.outer.filter { $0.lift > 0.001 && $0.a1 > $0.a0 + 0.0005 }
+        /// Nízký dílek mizí celý najednou: stín, boky i vršek stejnou průhledností, bez skoku na konci.
+        func strength(_ a: PlateFrame.Arc) -> Double {
+            let t = min(1, a.lift / 0.45)
+            return t * t * (3 - 2 * t)
+        }
+        let solid = visible.filter { strength($0) >= 1 }
+        let fading = visible.filter { strength($0) < 1 }
         let inner = f.inner.a1 > f.inner.a0 + 0.0005 ? [f.inner] : []
         let inset = max(0.6, s * 0.0045)
 
@@ -490,9 +504,15 @@ enum PlateRenderer {
         ctx.drawLayer { layer in
             layer.addFilter(.blur(radius: s * 0.022))
             var big = Path(), small = Path()
-            for a in visible {
+            func shade(_ a: PlateFrame.Arc, _ path: inout Path) {
                 let c = at(-outerDepth * 1.2)
-                add(a, s, CGPoint(x: c.x, y: c.y + s * 0.02 * min(1.5, a.lift)), to: &big)
+                add(a, s, CGPoint(x: c.x, y: c.y + s * 0.02 * min(1.5, a.lift)), to: &path)
+            }
+            for a in solid { shade(a, &big) }
+            for a in fading {
+                var one = Path()
+                shade(a, &one)
+                layer.stroke(one, with: .color(palette.shadow.opacity(strength(a))), style: StrokeStyle(lineWidth: outerWidth * 0.92))
             }
             for a in inner {
                 let c = at(-innerDepth * 1.2)
@@ -504,19 +524,18 @@ enum PlateRenderer {
 
         // Boky
         let slope = Double(hypot(dir.x, dir.y))
-        func sides(_ arcs: [PlateFrame.Arc], _ width: Double, _ depth: Double) {
+        func sides(_ g: GraphicsContext, _ arcs: [PlateFrame.Arc], _ width: Double, _ depth: Double) {
             guard let tallest = arcs.map(\.lift).max() else { return }
             let count = min(40, max(1, Int((depth * tallest * slope / 0.7).rounded(.up))))
             for i in 0..<count {
                 let k = Double(i) / Double(count)
                 var path = Path()
                 for a in arcs { add(a, s, at(-depth + depth * a.lift * k), to: &path) }
-                ctx.stroke(path, with: .color(palette.sideLow.mixed(palette.sideTop, k).color), style: StrokeStyle(lineWidth: width))
+                g.stroke(path, with: .color(palette.sideLow.mixed(palette.sideTop, k).color), style: StrokeStyle(lineWidth: width))
             }
         }
-        sides(inner, innerWidth, innerDepth)
-        sides(visible, outerWidth, outerDepth)
-        if f.dot > 0.01 {
+        func sideOfDot() {
+            guard f.dot > 0.01 else { return }
             let count = min(30, max(1, Int((dotDepth * f.dot * slope / 0.7).rounded(.up))))
             for i in 0..<count {
                 let k = Double(i) / Double(count)
@@ -527,7 +546,7 @@ enum PlateRenderer {
 
         // Vršky
         let metal = GraphicsContext.Shading.conicGradient(palette.sheen, center: .zero, angle: .radians(f.light))
-        func tops(_ arcs: [PlateFrame.Arc], _ width: Double, _ depth: Double, _ lines: [Double]) {
+        func tops(_ g: GraphicsContext, _ arcs: [PlateFrame.Arc], _ width: Double, _ depth: Double, _ lines: [Double]) {
             guard !arcs.isEmpty else { return }
             var face = Path(), turned = Path(), rim = Path()
             for a in arcs {
@@ -536,18 +555,24 @@ enum PlateRenderer {
                 for q in lines { add(a, s, c, radius: width / s * q, to: &turned) }
                 add(a, s, c, radius: width / s / 2 - 0.5 / s, to: &rim)
             }
-            ctx.stroke(face, with: metal, style: StrokeStyle(lineWidth: width))
-            ctx.stroke(turned, with: .color(palette.line.opacity(0.13)), lineWidth: max(0.4, s * 0.0022))
-            ctx.stroke(rim, with: .color(palette.edge.opacity(0.55)), lineWidth: max(0.5, s * 0.0027))
+            g.stroke(face, with: metal, style: StrokeStyle(lineWidth: width))
+            g.stroke(turned, with: .color(palette.line.opacity(0.13)), lineWidth: max(0.4, s * 0.0022))
+            g.stroke(rim, with: .color(palette.edge.opacity(0.55)), lineWidth: max(0.5, s * 0.0027))
         }
-        tops(inner, innerWidth, innerDepth, [-0.12])
-        let solid = visible.filter { $0.lift >= 0.34 }
-        tops(solid, outerWidth, outerDepth, [-0.3, -0.06, 0.18])
-        for a in visible where a.lift < 0.34 {
-            ctx.opacity = a.lift / 0.34
-            tops([a], outerWidth, outerDepth, [])
-            ctx.opacity = 1
+        let turning = [-0.3, -0.06, 0.18]
+        for a in fading {
+            var faded = ctx
+            faded.opacity = strength(a)
+            faded.drawLayer { layer in
+                sides(layer, [a], outerWidth, outerDepth)
+                tops(layer, [a], outerWidth, outerDepth, turning)
+            }
         }
+        sides(ctx, inner, innerWidth, innerDepth)
+        sides(ctx, solid, outerWidth, outerDepth)
+        sideOfDot()
+        tops(ctx, inner, innerWidth, innerDepth, [-0.12])
+        tops(ctx, solid, outerWidth, outerDepth, turning)
         if dot != .button, f.dot > 0.01 {
             let face = disc(dotRadius, at(-dotDepth + dotDepth * f.dot))
             ctx.opacity = min(1, f.dot / 0.34)

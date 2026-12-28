@@ -7,8 +7,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.2.2"
-    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "0.2.3"
+    CURRENT_PROJECT_VERSION: "5"
 targets:
   OGym:
     type: application
@@ -21,8 +21,8 @@ targets:
       path: OGym/Info.plist
       properties:
         CFBundleDisplayName: "O'GYM demo"
-        CFBundleShortVersionString: "0.2.2"
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: "0.2.3"
+        CFBundleVersion: "5"
         CFBundleDevelopmentRegion: cs
         CFBundleLocalizations: [cs]
         UILaunchScreen:

@@ -23,6 +23,20 @@ final class LogoAndThemeTests: XCTestCase {
         Thread.sleep(forTimeInterval: 9)
     }
 
+    /// Zápis vstupu zpomalený: dílek má zapadnout plynule a nesmí se znovu objevit.
+    @MainActor
+    func testSlowEntry() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-screen", "card", "-ogym.vzhled", "light", "-ogym.pomalu", "8", "-AppleLanguages", "(cs)", "-AppleLocale", "cs_CZ"]
+        app.launch()
+        let enter = app.buttons["Zkusit vstup"].firstMatch
+        XCTAssertTrue(enter.waitForExistence(timeout: 60))
+        Thread.sleep(forTimeInterval: 12)
+        enter.tap()
+        XCTAssertTrue(app.buttons["Hotovo"].firstMatch.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 9)
+    }
+
     @MainActor
     func testLogoAndTheme() {
         continueAfterFailure = true
