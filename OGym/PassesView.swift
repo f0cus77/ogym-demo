@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PassesView: View {
+    let cardSpace: Namespace.ID
     let options: DemoOptions
 
     @Environment(AppStore.self) private var store
@@ -30,6 +31,7 @@ struct PassesView: View {
             }
             .defaultScrollAnchor(options.scrolled ? .bottom : .top)
             .background(Color.ground)
+            .safeAreaBar(edge: .bottom) { PassBar(source: "bar-passes", cardSpace: cardSpace) }
             .navigationTitle("Permanentky")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $confirming) { offer in

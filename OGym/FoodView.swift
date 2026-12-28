@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct FoodView: View {
+    let cardSpace: Namespace.ID
     let options: DemoOptions
 
     @Environment(AppStore.self) private var store
@@ -45,6 +46,7 @@ struct FoodView: View {
                 }
             }
             .overlay(alignment: .bottom) { undo }
+            .safeAreaBar(edge: .bottom) { PassBar(source: "bar-food", cardSpace: cardSpace) }
             .sheet(item: $compose) { start in
                 ComposeView(start: start, day: day)
             }

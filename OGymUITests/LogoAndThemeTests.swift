@@ -37,6 +37,39 @@ final class LogoAndThemeTests: XCTestCase {
         Thread.sleep(forTimeInterval: 9)
     }
 
+    /// Tab bar musí mít na všech záložkách stejnou šířku i místo a pruh nad ním otevřít kartu.
+    @MainActor
+    func testTabBarStays() {
+        continueAfterFailure = true
+        let app = launch()
+        let names = ["Domů", "Permanentky", "Jídlo"]
+        func tab(_ name: String) -> XCUIElement { app.tabBars.buttons[name].firstMatch }
+        XCTAssertTrue(tab("Domů").waitForExistence(timeout: 60))
+        Thread.sleep(forTimeInterval: 2)
+        let start = names.map { tab($0).frame }
+        for name in ["Permanentky", "Jídlo", "Domů", "Jídlo", "Permanentky", "Domů"] {
+            tab(name).tap()
+            Thread.sleep(forTimeInterval: 1.2)
+            let now = names.map { tab($0).frame }
+            print("LISTA \(name): " + now.map { "\(Int($0.minX))-\(Int($0.maxX))" }.joined(separator: " "))
+            for (a, b) in zip(start, now) {
+                XCTAssertEqual(a.minX, b.minX, accuracy: 1, "lišta na \(name) poskočila")
+                XCTAssertEqual(a.width, b.width, accuracy: 1, "lišta na \(name) změnila šířku")
+                XCTAssertEqual(a.minY, b.minY, accuracy: 1, "lišta na \(name) změnila výšku")
+            }
+        }
+        for name in ["Permanentky", "Jídlo"] {
+            tab(name).tap()
+            let bar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Karta na vstup'")).firstMatch
+            XCTAssertTrue(bar.waitForExistence(timeout: 5), "na \(name) chybí pruh s kartou")
+            bar.tap()
+            XCTAssertTrue(app.buttons["Zkusit vstup"].firstMatch.waitForExistence(timeout: 5), "pruh na \(name) neotevřel kartu")
+            Thread.sleep(forTimeInterval: 1)
+            app.buttons["Zavřít"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+    }
+
     @MainActor
     func testLogoAndTheme() {
         continueAfterFailure = true

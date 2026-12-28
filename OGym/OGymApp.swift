@@ -50,17 +50,13 @@ struct RootView: View {
                 HomeView(cardSpace: cardSpace, options: options)
             }
             Tab("Permanentky", systemImage: "wallet.pass", value: AppTab.passes) {
-                PassesView(options: options)
+                PassesView(cardSpace: cardSpace, options: options)
             }
             Tab("Jídlo", systemImage: "fork.knife", value: AppTab.food) {
-                FoodView(options: options)
+                FoodView(cardSpace: cardSpace, options: options)
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        // Karta je po ruce i mimo hlavní stranu. Na hlavní ji otevírá tečka v logu.
-        .tabViewBottomAccessory(isEnabled: store.pass != nil && ui.tab != .home) {
-            PassBar(cardSpace: cardSpace)
-        }
         .sheet(isPresented: $ui.showCard) {
             CardView(startEntered: options.cardEntered)
                 .navigationTransition(.zoom(sourceID: ui.cardSource, in: cardSpace))
@@ -71,15 +67,19 @@ struct RootView: View {
     }
 }
 
-/// Nativní lišta nad tab barem: kolik zbývá a cesta ke kartě.
+/// Pruh nad tab barem: kolik zbývá a cesta ke kartě. Na hlavní straně ji otevírá tečka v logu.
+/// Patří obrazovce, ne tab baru: se systémovým `tabViewBottomAccessory` jen na některých záložkách
+/// měnil tab bar při přepnutí šířku a ikony poskočily.
 struct PassBar: View {
+    /// Každá záložka má vlastní zdroj pro otevření karty.
+    let source: String
     let cardSpace: Namespace.ID
     @Environment(AppStore.self) private var store
     @Environment(UIState.self) private var ui
 
     var body: some View {
         if let pass = store.pass {
-            Button { ui.openCard(from: "bar") } label: {
+            Button { ui.openCard(from: source) } label: {
                 HStack(spacing: 12) {
                     LogoRings(size: 28, outer: pass.ring(AppClock.now), inner: 0) { DotMark(on: true) }
                     Text(pass.line(AppClock.now))
@@ -92,10 +92,14 @@ struct PassBar: View {
                         .foregroundStyle(Color.ink)
                 }
                 .padding(.horizontal, 16)
-                .contentShape(Rectangle())
+                .frame(minHeight: 48)
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .matchedTransitionSource(id: "bar", in: cardSpace)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .matchedTransitionSource(id: source, in: cardSpace)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
             .accessibilityLabel("Karta na vstup, \(pass.line(AppClock.now))")
         }
     }

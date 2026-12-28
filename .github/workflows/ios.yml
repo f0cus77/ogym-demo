@@ -118,7 +118,7 @@ jobs:
           xcodebuild test-without-building -project OGym.xcodeproj -scheme OGym -configuration Debug \
             -destination "id=$DEV" -derivedDataPath build/sim > shots/test.log 2>&1 && OK=1 || OK=0
           kill -INT $REC; wait $REC || true
-          grep -E "error:|POSUN|Test Case|\*\* TEST" shots/test.log | sort -u | head -40 || true
+          grep -E "error:|POSUN|LISTA|Test Case|\*\* TEST" shots/test.log | sort -u | head -40 || true
           # videa z emulátoru mají stovky MB
           for f in start test; do
             avconvert --preset Preset960x540 --source shots/$f.mp4 --output shots/$f.mov --replace >/dev/null 2>&1 && rm shots/$f.mp4 || true
