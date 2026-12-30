@@ -13,6 +13,6 @@ Data zůstávají v telefonu. Popis nebo fotka jídla se posílá na server, kte
 ## Build
 
 Xcode projekt se generuje přes [XcodeGen](https://github.com/yonaskolb/XcodeGen): `xcodegen generate`.
-GitHub Actions při každém pushi sestaví nepodepsané `OGym.ipa` a pořídí screenshoty ze simulátoru.
+GitHub Actions při každém pushi sestaví nepodepsané `OGym.ipa`. Screenshoty a testy ze simulátoru se pouští ručně: `gh workflow run ios.yml -f part=light` (nebo `dark`, `motion`, `all`).
 
 Písmo Outfit je pod licencí SIL OFL (`OGym/Fonts/OFL-Outfit.txt`).

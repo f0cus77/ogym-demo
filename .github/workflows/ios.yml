@@ -1,13 +1,16 @@
-# XcodeGen → nepodepsané OGym.ipa + screenshoty ze simulátoru. Nic nepodepisuje a nikam nenahrává kromě artefaktů běhu.
+# Push sestaví jen nepodepsané OGym.ipa. Simulátor ručně: gh workflow run ios.yml -f part=light (dark, motion, all).
+# Nic nepodepisuje a nikam nenahrává kromě artefaktů běhu.
 name: iOS build
 on:
   workflow_dispatch:
+    inputs:
+      part: { type: choice, options: [light, dark, motion, all], default: light, description: Co pustit v simulátoru }
   push:
     branches: [main]
     paths-ignore: ["screens/**", "*.md"]
 
 concurrency:
-  group: ios
+  group: ios-${{ github.event_name }} # push nezruší ručně spuštěné testy
   cancel-in-progress: true
 
 jobs:
@@ -43,12 +46,14 @@ jobs:
           retention-days: 30
 
   simulator:
+    if: github.event_name == 'workflow_dispatch' # po pushi se staví jen appka
     runs-on: macos-26
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 1 # all jede po jednom, ať si nebere tři Macy naráz
       matrix:
-        part: [light, dark, motion]
+        part: ${{ fromJSON(inputs.part == 'all' && '["light","dark","motion"]' || format('["{0}"]', inputs.part || 'light')) }}
     steps:
       - uses: actions/checkout@v4
       - name: Projekt (XcodeGen)
